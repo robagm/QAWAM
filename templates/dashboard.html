@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Hi {{ user.name.split(' ')[0] }} 👋</h1>
+    <p class="muted" style="margin:0">{{ goals[user.goal] }} · {{ levels[user.fitness_level] }} · {{ user.weight_kg|round(1) }} kg → {{ user.target_weight_kg|round(1) }} kg</p>
+  </div>
+  <a class="btn btn-primary btn-lg" href="{{ url_for('workout') }}">▶ Start workout</a>
+</div>
+
+<div class="grid grid-4">
+  <div class="card stat highlight">
+    <span class="label">Current streak</span>
+    <span class="value">🔥 {{ stats.streak }} <small>workout day{{ '' if stats.streak == 1 else 's' }}</small></span>
+    <span class="sub">Rest days don't break it. Missed training days do.</span>
+  </div>
+  <div class="card stat">
+    <span class="label">Total reps</span>
+    <span class="value">{{ stats.total_reps }}</span>
+    <span class="sub">{{ stats.sessions }} session{{ '' if stats.sessions == 1 else 's' }} · {{ stats.minutes }} min</span>
+  </div>
+  <div class="card stat">
+    <span class="label">Average form score</span>
+    <span class="value">{{ stats.avg_form }}<small>%</small></span>
+    <span class="sub">Correct reps ÷ total reps</span>
+  </div>
+  <div class="card stat">
+    <span class="label">Calories burned</span>
+    <span class="value">{{ stats.calories }} <small>kcal</small></span>
+    <span class="sub">MET-based estimate</span>
+  </div>
+</div>
+
+<div class="grid grid-3" style="margin-top:1rem">
+  {% set kp = (habits.kcal / habits.kcal_target * 100) if habits.kcal_target else 0 %}
+  <div class="card habit">
+    <div class="card-head" style="margin:0"><h2>Nutrition today</h2><a class="small" href="{{ url_for('nutrition') }}">Log food →</a></div>
+    <div class="row between"><b>{{ "{:,}".format(habits.kcal) }} <small class="muted" style="font-size:.85rem;font-weight:500">/ {{ "{:,}".format(habits.kcal_target) }} kcal</small></b>
+      <span class="pill {{ 'warn' if kp > 105 else 'good' }}">{{ [0, habits.kcal_target - habits.kcal + habits.burned]|max }} kcal left</span></div>
+    <div class="bar {{ 'over' if kp > 105 }}"><span style="width:{{ [kp, 100]|min }}%"></span></div>
+    <div class="row between small muted"><span>Protein {{ habits.protein }} / {{ habits.protein_target }} g</span><span>Burned {{ habits.burned }} kcal</span></div>
+  </div>
+  {% set wp = (habits.water / habits.water_goal * 100) if habits.water_goal else 0 %}
+  <div class="card habit">
+    <div class="card-head" style="margin:0"><h2>Water today</h2><a class="small" href="{{ url_for('water') }}">Details →</a></div>
+    <div class="row between"><b>{{ "{:,}".format(habits.water) }} <small class="muted" style="font-size:.85rem;font-weight:500">/ {{ "{:,}".format(habits.water_goal) }} ml</small></b>
+      {% if wp >= 100 %}<span class="pill good">Goal reached 🎉</span>{% else %}<span class="pill">{{ ((habits.water_goal - habits.water) / 250)|round(0, 'ceil')|int }} glasses to go</span>{% endif %}</div>
+    <div class="bar"><span style="width:{{ [wp, 100]|min }}%;background:#6fb6d9"></span></div>
+    <form method="post" action="{{ url_for('water_add') }}" class="quick-water">
+      <input type="hidden" name="next" value="{{ url_for('dashboard') }}">
+      {% for ml in [250, 330, 500] %}<button name="amount_ml" value="{{ ml }}">+{{ ml }} ml</button>{% endfor %}
+    </form>
+  </div>
+  <div class="card habit">
+    <div class="card-head" style="margin:0"><h2>Weight goal</h2><a class="small" href="{{ url_for('progress') }}">Log weight →</a></div>
+    <div class="row between"><b>{{ prog.current }} <small class="muted" style="font-size:.85rem;font-weight:500">→ {{ prog.target }} kg</small></b>
+      <span class="pill {{ 'good' if prog.pct >= 50 else '' }}">{{ prog.pct }}% there</span></div>
+    <div class="bar"><span style="width:{{ prog.pct }}%"></span></div>
+    <div class="row between small muted"><span>Started {{ prog.start }} kg</span>
+      <span>{% if prog.trend is not none %}{{ '%+.2f'|format(prog.trend) }} kg/week{% else %}Log weekly to see trend{% endif %}</span></div>
+  </div>
+</div>
+
+<div class="grid grid-3" style="margin-top:1rem">
+  <div class="card">
+    <div class="card-head"><h2>This week</h2><span class="pill {{ 'good' if stats.week_done >= stats.week_planned and stats.week_planned else '' }}">{{ stats.week_done }} / {{ stats.week_planned }} planned days</span></div>
+    <div class="week-strip">
+      {% for d in week %}
+      <div class="wday {{ 'planned' if d.planned }} {{ 'done' if d.done }} {{ 'today' if d.today }}" title="{{ 'Training day' if d.planned else 'Rest day' }}">{{ d.label }}<b>{{ d.date }}</b></div>
+      {% endfor %}
+    </div>
+    <div class="meter" style="margin-top:1rem"><span style="width:{{ (stats.week_done / stats.week_planned * 100) if stats.week_planned else 0 }}%"></span></div>
+    <p class="muted small" style="margin:.5rem 0 0">Outlined = planned training day · Filled = trained</p>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Today's workout</h2>{% if today_plan %}<span class="pill">{{ today_plan.day }}</span>{% endif %}</div>
+    {% if today_plan and today_plan.type == 'training' %}
+      <p class="muted small">{{ today_plan.focus }}</p>
+      <ul class="list">
+        {% for ex in today_plan.exercises %}
+        <li><span><b>{{ ex.name }}</b> · {{ ex.sets }}×{{ ex.reps }}</span><a href="{{ url_for('workout_session', exercise=ex.key, sets=ex.sets, reps=ex.reps) }}">Start →</a></li>
+        {% endfor %}
+        {% if today_plan.cardio %}<li style="background:#eef7fb"><span>🚶 <b>{{ today_plan.cardio.type }}</b> · {{ today_plan.cardio.minutes }} min</span><span class="muted">moderate pace</span></li>{% endif %}
+      </ul>
+    {% else %}
+      <div class="empty">😌 {{ today_plan.focus if today_plan else 'Rest day' }}. Recovery is part of the plan.
+        {% if today_plan and today_plan.cardio %}<br>🚶 {{ today_plan.cardio.type }} {{ today_plan.cardio.minutes }} min{% endif %}
+        <br><a href="{{ url_for('workout') }}">Train anyway →</a></div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Health targets</h2></div>
+    <ul class="list">
+      <li><span>BMI</span><span><b>{{ health.bmi }}</b> <span class="pill {{ 'good' if health.bmi_category == 'Normal' else 'warn' }}">{{ health.bmi_category }}</span></span></li>
+      <li><span>Daily calories</span><b>{{ "{:,}".format(health.calories) }} kcal</b></li>
+      <li><span>Daily water</span><b>{{ health.water_l }} L</b></li>
+      <li><span>To target weight</span><b>{{ '%+.1f'|format(health.weight_to_goal) }} kg</b></li>
+    </ul>
+    <p class="muted small" style="margin:.6rem 0 0">Mifflin-St Jeor BMR × activity, adjusted for your goal. Water ≈ 35 ml/kg.</p>
+  </div>
+</div>
+
+<div class="grid grid-3" style="margin-top:1rem">
+  <div class="card span-2">
+    <div class="card-head"><h2>Reps — last 14 days</h2></div>
+    <div class="chart-box"><canvas id="repsChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Exercise split</h2></div>
+    <div class="chart-box"><canvas id="splitChart"></canvas></div>
+  </div>
+  <div class="card span-2">
+    <div class="card-head"><h2>Form score by session</h2><span class="muted small">Last 12 sessions</span></div>
+    <div class="chart-box"><canvas id="formChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Most common mistakes</h2></div>
+    {% if charts.errors %}
+    <ul class="list">
+      {% for msg, n in charts.errors %}<li><span>{{ msg }}</span><b>{{ n }}×</b></li>{% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty">No mistakes recorded yet.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script>
+const data = {{ charts|tojson }};
+Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+Chart.defaults.color = '#7c9290';
+Chart.defaults.borderColor = '#e4ebe7';
+Chart.defaults.plugins.legend.labels.boxWidth = 12;
+const grid = { color: '#edf2ef' };
+// one fixed color per exercise so it is the same in every chart
+const PALETTE = ['#4fb8a6', '#e7c45c', '#6fb6d9', '#d895c4', '#9bc96b', '#e39a6d', '#8e8fd6'];
+const colorOf = (name) => PALETTE[Math.max(0, data.exercise_names.indexOf(name)) % PALETTE.length];
+
+const repSets = Object.entries(data.reps);
+new Chart(document.getElementById('repsChart'), {
+  type: 'bar',
+  data: {
+    labels: data.days,
+    datasets: repSets.length ? repSets.map(([name, vals]) => ({
+      label: name, data: vals, backgroundColor: colorOf(name), borderRadius: 6, maxBarThickness: 22,
+    })) : [{ label: 'No workouts yet', data: data.days.map(() => 0), backgroundColor: '#e9f0e9' }],
+  },
+  options: { maintainAspectRatio: false, scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true, grid, ticks: { precision: 0 } } } },
+});
+
+const splitNames = Object.keys(data.split);
+new Chart(document.getElementById('splitChart'), {
+  type: 'doughnut',
+  data: {
+    labels: splitNames.length ? splitNames : ['No data yet'],
+    datasets: [{ data: splitNames.length ? Object.values(data.split) : [1],
+      backgroundColor: splitNames.length ? splitNames.map(colorOf) : ['#e9f0e9'], borderWidth: 2, borderColor: '#fff' }],
+  },
+  options: { maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'bottom' }, tooltip: { enabled: splitNames.length > 0 } } },
+});
+
+new Chart(document.getElementById('formChart'), {
+  type: 'line',
+  data: {
+    labels: data.form_labels,
+    datasets: [{
+      label: 'Form score %', data: data.form_scores, borderColor: '#4fb8a6', backgroundColor: 'rgba(114,207,192,.15)',
+      fill: true, tension: .3, pointRadius: 5, pointBackgroundColor: data.form_ex.map(colorOf), pointBorderColor: '#fff',
+    }],
+  },
+  options: {
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { afterLabel: (c) => data.form_ex[c.dataIndex] } } },
+    scales: { y: { min: 0, max: 100, grid }, x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } } },
+  },
+});
+</script>
+{% endblock %}

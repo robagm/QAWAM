@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Profile{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Your profile</h1>
+    <p class="muted">Used to personalize your workout plan, calorie and water targets. Saving regenerates your plan.</p>
+  </div>
+</div>
+<form method="post" class="card form" style="max-width:760px">
+  <label>Full name <input name="name" value="{{ form.name or '' }}" required></label>
+  <div class="form-row">
+    <label>Age <input type="number" name="age" min="13" max="90" value="{{ form.age or '' }}" required></label>
+    <fieldset>
+      <legend>Gender</legend>
+      <div class="choice-group">
+        {% for k, v in genders.items() %}
+        <label class="choice"><input type="radio" name="gender" value="{{ k }}" {{ 'checked' if form.gender == k }} required><span>{{ v }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+  </div>
+  <div class="form-row">
+    <label>Height (cm) <input type="number" step="0.1" name="height_cm" min="120" max="230" value="{{ form.height_cm or '' }}" required></label>
+    <label>Current weight (kg) <input type="number" step="0.1" name="weight_kg" min="30" max="250" value="{{ form.weight_kg or '' }}" required></label>
+  </div>
+  <label>Target weight (kg) <input type="number" step="0.1" name="target_weight_kg" min="30" max="250" value="{{ form.target_weight_kg or '' }}" required></label>
+  <fieldset>
+    <legend>Fitness level</legend>
+    <div class="choice-group">
+      {% for k, v in levels.items() %}
+      <label class="choice"><input type="radio" name="fitness_level" value="{{ k }}" {{ 'checked' if form.fitness_level == k }} required><span>{{ v }}</span></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>Main goal</legend>
+    <div class="choice-group">
+      {% for k, v in goals.items() %}
+      <label class="choice"><input type="radio" name="goal" value="{{ k }}" {{ 'checked' if form.goal == k }} required><span>{{ v }}</span></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <button class="btn btn-primary btn-lg">Save & generate plan</button>
+</form>
+
+{% if current_user %}
+<div class="card danger-card mt-2" id="danger" style="max-width:760px">
+  <h2>Delete account</h2>
+  <p class="muted small">This permanently deletes your account and all your data: workouts, plans, meals, water, weight logs, saved foods and chat history. This can't be undone.</p>
+  <form method="post" action="{{ url_for('delete_account') }}" class="form" onsubmit="return confirm('Delete your Qawam account permanently?')">
+    <label>Confirm with your password <input type="password" name="password" required autocomplete="current-password"></label>
+    <label class="row" style="font-weight:500;display:flex"><input type="checkbox" name="confirm" value="yes" required style="width:auto"> I understand my data will be permanently deleted</label>
+    <button class="btn btn-danger" style="padding:.7rem 1.1rem;font-size:.95rem;justify-self:start">Delete my account</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

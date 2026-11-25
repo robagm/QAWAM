@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}{{ ex.name }} session{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ ex.name }}</h1>
+    <p class="muted" style="margin:0">{{ sets }} sets × {{ reps }} reps · {{ rest_seconds }}s rest · {{ ex.camera }}</p>
+  </div>
+  <div class="row">
+    <button type="button" class="btn btn-primary" data-video="{{ url_for('static', filename='video/' ~ ex.video) }}" data-title="{{ ex.name }}"
+      data-poster="{{ url_for('static', filename='img/' ~ ex.image) }}?v=6">▶ Watch how to do it</button>
+    <a class="btn btn-ghost" href="{{ url_for('workout') }}">← Exercises</a>
+  </div>
+</div>
+
+<div class="session-layout">
+  <div class="stage-wrap">
+    <video id="video" playsinline muted></video>
+    <canvas id="overlay"></canvas>
+    <div class="placeholder" id="placeholder">
+      <div>
+        <img src="{{ url_for('static', filename='img/logo.png') }}" alt="">
+        <h2>Ready when you are</h2>
+        <p>{{ ex.camera }} The AI model runs entirely in your browser — no video is uploaded.</p>
+      </div>
+    </div>
+    <div class="hud-top">
+      <span class="hud-chip" id="setLabel">Set 1 of {{ sets }}</span>
+      <span class="hud-chip">⏱ <span id="timer">0:00</span></span>
+    </div>
+    <div class="feedback" id="feedback">Press Start to begin</div>
+  </div>
+
+  <aside class="panel">
+    <button class="btn btn-accent btn-lg btn-block" id="startBtn">▶ Start session</button>
+    <button class="btn btn-primary btn-lg btn-block" id="finishBtn" hidden>■ Finish & save</button>
+    <div class="status" id="status">Camera and AI model start when you press Start.</div>
+
+    <div class="counter-grid">
+      <div class="counter"><div class="num" id="repCount">0</div><span>Total reps</span></div>
+      <div class="counter correct"><div class="num" id="correctCount">0</div><span>Correct form</span></div>
+    </div>
+    <div class="set-row"><span>This set</span><span id="repTarget">0 / {{ reps }}</span></div>
+    <div>
+      <div class="set-row small" style="margin-bottom:.35rem"><span class="muted">Range of motion</span><span class="muted" id="stageLabel">—</span></div>
+      <div class="progress"><span id="progressBar"></span></div>
+    </div>
+    <div class="metrics" id="metrics"></div>
+    <label class="switch">🔊 Voice coach <input type="checkbox" id="voiceToggle" checked></label>
+    <div>
+      <h4 style="margin-bottom:.4rem">Form cues</h4>
+      <ul class="cues">{% for c in ex.cues %}<li>{{ c }}</li>{% endfor %}</ul>
+    </div>
+  </aside>
+</div>
+
+<div class="overlay" id="restOverlay" hidden>
+  <div class="overlay-card">
+    <h2>Rest</h2>
+    <p class="muted" style="margin:0">Breathe, shake it out. Next set starts automatically.</p>
+    <div class="rest-num" id="restTime">{{ rest_seconds }}</div>
+    <button class="btn btn-accent" id="restSkip">Skip rest →</button>
+  </div>
+</div>
+
+<div class="overlay" id="summary" hidden>
+  <div class="overlay-card">
+    <h2>Session summary</h2>
+    <div id="summaryBody"></div>
+    <div class="overlay-actions">
+      <a class="btn btn-accent" href="{{ url_for('dashboard') }}">Dashboard</a>
+      <a class="btn btn-ghost" href="{{ url_for('history') }}">History</a>
+      <a class="btn btn-ghost" href="{{ request.full_path }}">Train again</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include '_video_modal.html' %}
+<script>
+  window.QAWAM_SESSION = {
+    exercise: {{ ex.key|tojson }},
+    exerciseName: {{ ex.name|tojson }},
+    sets: {{ sets }},
+    reps: {{ reps }},
+    rest: {{ rest_seconds }},
+    saveUrl: {{ url_for('save_session')|tojson }},
+  };
+</script>
+<script type="module" src="{{ url_for('static', filename='js/session.js') }}"></script>
+{% endblock %}

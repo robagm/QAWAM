@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Verify your email{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="card auth-card">
+    <img class="auth-logo" src="{{ url_for('static', filename='img/logo.png') }}" alt="Qawam">
+    <h1>Verify your email</h1>
+    <p class="muted">Enter the 6-digit code we sent to <b>{{ email }}</b>. It expires in {{ minutes }} minutes.</p>
+    <form method="post" class="form">
+      <label>Verification code
+        <input name="code" class="otp-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9٠-٩]{6}" placeholder="••••••" required autofocus>
+      </label>
+      <button class="btn btn-primary btn-block btn-lg">Verify email</button>
+    </form>
+    {% with resend_url=url_for('verify_resend') %}{% include '_resend.html' %}{% endwith %}
+    <p class="muted small" style="margin-top:.6rem;text-align:center">Wrong email? <a href="{{ url_for('logout') }}">Start again</a></p>
+  </div>
+</div>
+{% endblock %}

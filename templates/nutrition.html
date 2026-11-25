@@ -1,0 +1,372 @@
+{% extends "base.html" %}
+{% block title %}Nutrition{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Nutrition</h1>
+    <p class="muted" style="margin:0">Log what you eat and track calories and macros against your personal targets.</p>
+  </div>
+  <div class="day-nav">
+    <a href="{{ url_for('nutrition', date=prev_day) }}" aria-label="Previous day">←</a>
+    <span>{{ 'Today' if is_today else day.strftime('%a %d %b') }}</span>
+    <a href="{{ url_for('nutrition', date=next_day) }}" class="{{ 'disabled' if is_today }}" aria-label="Next day">→</a>
+  </div>
+</div>
+
+{% set kp = (totals.calories / targets.calories * 100) if targets.calories else 0 %}
+<div class="grid grid-3">
+  <div class="card">
+    <div class="card-head"><h2>Calories</h2><span class="pill {{ 'warn' if remaining < 0 else 'good' }}">{{ remaining|abs }} kcal {{ 'over' if remaining < 0 else 'left' }}</span></div>
+    <div class="ring" style="--p:{{ [kp, 100]|min }};--c:{{ '#e3a35a' if kp > 105 else '#72cfc0' }}"><div><b>{{ "{:,}".format(totals.calories|round|int) }}</b><span>of {{ "{:,}".format(targets.calories) }} kcal</span></div></div>
+    <div class="kpi-row tight mt-1">
+      <div class="kpi"><span>Target</span><b>{{ "{:,}".format(targets.calories) }}</b></div>
+      <div class="kpi"><span>− Food</span><b>{{ "{:,}".format(totals.calories|round|int) }}</b></div>
+      <div class="kpi"><span>+ Exercise</span><b>{{ burned }}</b></div>
+    </div>
+    <div class="macro mt-1">
+      {% for key, label, cls in [('protein', 'Protein', 'p'), ('carbs', 'Carbs', 'c'), ('fat', 'Fat', 'f')] %}
+      {% set mp = (totals[key] / targets[key] * 100) if targets[key] else 0 %}
+      <div class="row between"><span>{{ label }}</span><span><b>{{ totals[key]|round|int }}</b> / {{ targets[key] }} g</span></div>
+      <div class="bar {{ cls }}"><span style="width:{{ [mp, 100]|min }}%"></span></div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card span-2" id="addFood">
+    <div class="card-head"><h2>Add food</h2>
+      <label class="row" style="font-weight:600;gap:.4rem">Meal
+        <select id="mealSelect" style="width:auto;padding:.45rem .7rem">
+          {% for k, v in meal_names.items() %}<option value="{{ k }}" {{ 'selected' if k == default_meal }}>{{ v }}</option>{% endfor %}
+        </select></label>
+    </div>
+    <div class="seg" role="tablist">
+      <button type="button" class="active" data-tab="search">🔎 Search foods</button>
+      <button type="button" data-tab="barcode">▥ Scan barcode</button>
+      <button type="button" data-tab="manual">✎ Manual entry</button>
+      <button type="button" data-tab="meal">➕ Create meal</button>
+    </div>
+
+    <!-- search -->
+    <div class="tab-panel mt-1" data-panel="search">
+      <input id="foodQuery" type="search" placeholder="Search e.g. kabsa, eggs, تمر, chicken breast…" autocomplete="off">
+      <p class="muted small" style="margin:.4rem 0 0">{{ "{:,}".format(food_count) }} foods: Saudi dishes, the USDA food database (per 100 g) and your own foods & meals.</p>
+      <ul class="results" id="foodResults"></ul>
+    </div>
+
+    <!-- barcode -->
+    <div class="tab-panel mt-1" data-panel="barcode" hidden>
+      <div class="row">
+        <button type="button" class="btn btn-primary" id="scanBtn">📷 Start camera scan</button>
+        <button type="button" class="btn btn-ghost" id="stopScanBtn" hidden>Stop</button>
+        <span class="muted small">or type it:</span>
+        <input id="barcodeInput" inputmode="numeric" pattern="[0-9]*" placeholder="Barcode number" style="width:180px">
+        <button type="button" class="btn btn-ghost" id="lookupBtn">Look up</button>
+      </div>
+      <div id="reader" class="scanner" hidden></div>
+      <p class="muted small" id="scanStatus" style="margin:.6rem 0 0">Product data from Open Food Facts (free, community database). Needs internet.</p>
+    </div>
+
+    <!-- picked item (from search or barcode) -->
+    <form method="post" action="{{ url_for('nutrition_add') }}" class="picked mt-1" id="pickedForm" hidden>
+      <div class="row between"><h4 id="pkName"></h4><span class="muted small" id="pkInfo"></span></div>
+      <div class="row">
+        <label class="row" style="gap:.4rem"><span id="pkQtyLabel">Servings</span>
+          <input type="number" id="pkQty" min="0" step="any" value="1" style="width:110px"></label>
+        <span class="muted small" id="pkUnit"></span>
+      </div>
+      <div class="kpi-row" style="grid-template-columns:repeat(4,1fr)">
+        <div class="kpi"><span>kcal</span><b id="pkKcal">0</b></div>
+        <div class="kpi"><span>Protein</span><b id="pkP">0</b></div>
+        <div class="kpi"><span>Carbs</span><b id="pkC">0</b></div>
+        <div class="kpi"><span>Fat</span><b id="pkF">0</b></div>
+      </div>
+      {% for f in ['name', 'quantity', 'calories', 'protein', 'carbs', 'fat', 'source', 'barcode'] %}<input type="hidden" name="{{ f }}">{% endfor %}
+      <input type="hidden" name="meal"><input type="hidden" name="log_date" value="{{ day_s }}">
+      <div class="row"><button class="btn btn-primary">Add to <span class="mealName"></span></button>
+        <button type="button" class="btn btn-ghost" id="pkCancel">Cancel</button></div>
+    </form>
+
+    <!-- manual -->
+    <form method="post" action="{{ url_for('nutrition_add') }}" class="form tab-panel mt-1" data-panel="manual" hidden id="manualForm">
+      <div class="form-row">
+        <label>Food name <input name="name" maxlength="120" required placeholder="e.g. Homemade salad"></label>
+        <label>Quantity (optional) <input name="quantity" maxlength="60" placeholder="e.g. 1 bowl"></label>
+      </div>
+      <div class="form-row" style="grid-template-columns:repeat(4,1fr)">
+        <label>Calories <input type="number" name="calories" min="0" max="5000" step="any" required></label>
+        <label>Protein (g) <input type="number" name="protein" min="0" max="500" step="any" value="0"></label>
+        <label>Carbs (g) <input type="number" name="carbs" min="0" max="1000" step="any" value="0"></label>
+        <label>Fat (g) <input type="number" name="fat" min="0" max="500" step="any" value="0"></label>
+      </div>
+      <label class="row" style="font-weight:500;display:flex"><input type="checkbox" name="save_food" value="1" checked style="width:auto">
+        Save to <b>My foods</b> so I can find it in search next time</label>
+      <input type="hidden" name="source" value="manual"><input type="hidden" name="meal"><input type="hidden" name="log_date" value="{{ day_s }}">
+      <button class="btn btn-primary">Add to <span class="mealName"></span></button>
+    </form>
+
+    <!-- create meal -->
+    <form method="post" action="{{ url_for('create_meal') }}" class="form tab-panel mt-1" data-panel="meal" hidden id="mealForm">
+      <p class="muted small" style="margin:0">Combine several foods into one meal (e.g. your usual breakfast or a home recipe). It's saved to <b>My foods</b> and shows up in search.</p>
+      <label>Meal name <input name="name" id="mealName" maxlength="120" required placeholder="e.g. My chicken salad bowl"></label>
+      <label>Add ingredients <input id="mealQuery" type="search" placeholder="Search foods to add…" autocomplete="off"></label>
+      <ul class="results" id="mealResults" style="max-height:200px"></ul>
+      <div id="mealItems"></div>
+      <div class="kpi-row" style="grid-template-columns:repeat(4,1fr)">
+        <div class="kpi"><span>Total kcal</span><b id="mtK">0</b></div>
+        <div class="kpi"><span>Protein</span><b id="mtP">0g</b></div>
+        <div class="kpi"><span>Carbs</span><b id="mtC">0g</b></div>
+        <div class="kpi"><span>Fat</span><b id="mtF">0g</b></div>
+      </div>
+      <input type="hidden" name="items_json" id="mealItemsJson"><input type="hidden" name="log" id="mealLog" value="0">
+      <input type="hidden" name="meal"><input type="hidden" name="log_date" value="{{ day_s }}">
+      <div class="row">
+        <button class="btn btn-primary" data-log="1">Save & add to <span class="mealName"></span></button>
+        <button class="btn btn-ghost" data-log="0">Save meal only</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="grid grid-3 mt-1">
+  <div class="card span-2">
+    <div class="card-head"><h2>{{ 'Today' if is_today else day.strftime('%A %d %b') }}'s meals</h2><span class="muted small">{{ "{:,}".format(totals.calories|round|int) }} kcal total</span></div>
+    {% for key, m in meals.items() %}
+    <div class="meal">
+      <div class="meal-head"><h3>{{ m.label }}</h3><span class="muted small">{{ m.kcal|round|int }} kcal</span></div>
+      {% for e in m['items'] %}
+      <div class="food-row">
+        <div><b>{{ e.name }}</b>
+          <div class="meta">{{ e.quantity or '' }}{{ ' · ' if e.quantity }}P {{ e.protein|round|int }}g · C {{ e.carbs|round|int }}g · F {{ e.fat|round|int }}g</div></div>
+        <div class="row" style="gap:.2rem;flex-wrap:nowrap"><span class="kc">{{ e.calories|round|int }} kcal</span>
+          <form class="inline-form" method="post" action="{{ url_for('nutrition_delete', entry_id=e.id) }}"><button class="icon-btn" title="Remove">✕</button></form></div>
+      </div>
+      {% else %}
+      <p class="muted small" style="margin:0">Nothing logged.</p>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Last 7 days</h2></div>
+    <div class="chart-box"><canvas id="kcalChart"></canvas></div>
+    <p class="muted small" style="margin:.6rem 0 0">Target {{ "{:,}".format(targets.calories) }} kcal/day = BMR (Mifflin-St Jeor) × activity, adjusted for your goal. Protein {{ targets.protein }} g, fat 25% of calories, carbs the rest.</p>
+  </div>
+</div>
+<div class="card mt-1" id="myfoods">
+  <div class="card-head"><h2>My foods & meals</h2><span class="muted small">{{ my_foods|length }} saved · they appear first in search</span></div>
+  {% if my_foods %}
+  <div class="grid grid-2" style="gap:.4rem">
+    {% for f in my_foods %}
+    <div class="food-row" style="margin:0">
+      <div><b>{{ f.name }}</b><span class="src-tag">{{ 'meal' if f.kind == 'meal' else 'my food' }}</span>
+        <div class="meta">{{ f.serving }} · {{ f.kcal|round|int }} kcal · P {{ f.protein|round|int }}g · C {{ f.carbs|round|int }}g · F {{ f.fat|round|int }}g</div></div>
+      <form class="inline-form" method="post" action="{{ url_for('delete_food', food_id=f.id) }}" onsubmit="return confirm('Remove {{ f.name|e }} from My foods?')">
+        <input type="hidden" name="date" value="{{ day_s }}"><button class="icon-btn" title="Remove">✕</button></form>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted small" style="margin:0">Nothing saved yet. Use <b>Manual entry</b> (with "Save to My foods") or <b>Create meal</b>.</p>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script>
+const URLS = { search: {{ url_for('food_search')|tojson }}, barcode: {{ url_for('food_barcode', code='CODE')|tojson }} };
+const $ = (id) => document.getElementById(id);
+const r1 = (v) => Math.round(v * 10) / 10;
+
+/* ---- meal selector ---- */
+const mealSelect = $('mealSelect');
+function syncMeal() {
+  document.querySelectorAll('input[name=meal]').forEach((i) => (i.value = mealSelect.value));
+  document.querySelectorAll('.mealName').forEach((s) => (s.textContent = mealSelect.selectedOptions[0].text));
+}
+mealSelect.addEventListener('change', syncMeal); syncMeal();
+
+/* ---- tabs ---- */
+document.querySelectorAll('#addFood .seg button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('#addFood .seg button').forEach((x) => x.classList.toggle('active', x === b));
+  document.querySelectorAll('#addFood .tab-panel').forEach((p) => (p.hidden = p.dataset.panel !== b.dataset.tab));
+  hidePicked();
+  if (b.dataset.tab !== 'barcode') stopScan();
+}));
+
+/* ---- picked item (shared by search + barcode) ---- */
+let picked = null; // {name, unit:'serving'|'g', base:{kcal,protein,carbs,fat} per serving or per 100 g, servingLabel, source, barcode}
+const form = $('pickedForm');
+const setF = (n, v) => (form.querySelector(`[name="${n}"]`).value = v);
+function showPicked(item, qty) {
+  picked = item;
+  $('pkName').textContent = item.name;
+  $('pkInfo').textContent = item.info || '';
+  $('pkQtyLabel').textContent = item.unit === 'g' ? 'Amount (g)' : 'Servings';
+  $('pkQty').value = qty;
+  $('pkUnit').textContent = item.unit === 'g' ? 'per 100 g: ' + Math.round(item.base.kcal) + ' kcal' : '1 serving = ' + item.servingLabel;
+  form.hidden = false;
+  updatePicked();
+}
+function hidePicked() { form.hidden = true; picked = null; document.querySelectorAll('#foodResults button').forEach((b) => b.classList.remove('sel')); }
+function updatePicked() {
+  if (!picked) return;
+  const q = Math.max(0, parseFloat($('pkQty').value) || 0);
+  const f = picked.unit === 'g' ? q / 100 : q;
+  const v = { kcal: picked.base.kcal * f, protein: picked.base.protein * f, carbs: picked.base.carbs * f, fat: picked.base.fat * f };
+  $('pkKcal').textContent = Math.round(v.kcal); $('pkP').textContent = r1(v.protein) + 'g';
+  $('pkC').textContent = r1(v.carbs) + 'g'; $('pkF').textContent = r1(v.fat) + 'g';
+  setF('name', picked.name);
+  setF('quantity', picked.unit === 'g' ? `${q} g` : `${q} × ${picked.servingLabel}`);
+  setF('calories', r1(v.kcal)); setF('protein', r1(v.protein));
+  setF('carbs', r1(v.carbs)); setF('fat', r1(v.fat));
+  setF('source', picked.source); setF('barcode', picked.barcode || '');
+}
+$('pkQty').addEventListener('input', updatePicked);
+$('pkCancel').addEventListener('click', hidePicked);
+
+/* ---- search (shared renderer) ---- */
+const KIND = { custom: 'My food', meal: 'My meal' };  // only the user's own items get a tag
+async function fetchFoods(q) {
+  const res = await fetch(URLS.search + '?q=' + encodeURIComponent(q));
+  return res.ok ? res.json() : [];
+}
+function renderResults(list, ul, onPick) {
+  ul.innerHTML = list.length ? '' : '<li class="muted small">No match. Try other words, Manual entry, or scan the barcode.</li>';
+  list.forEach((f) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = '<span><b></b> <small dir="rtl"></small> <span class="src-tag"></span><br><small></small></span><span><b></b> <small>kcal</small></span>';
+    b.querySelector('b').textContent = f.name;
+    b.querySelectorAll('small')[0].textContent = f.ar;
+    const tag = b.querySelector('.src-tag');
+    if (KIND[f.kind]) tag.textContent = KIND[f.kind]; else tag.remove();
+    b.querySelectorAll('small')[1].textContent = `${f.unit === 'g' ? 'per 100 g' : f.serving} · P ${f.protein}g · C ${f.carbs}g · F ${f.fat}g`;
+    b.querySelectorAll('b')[1].textContent = Math.round(f.kcal);
+    b.addEventListener('click', () => { ul.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === b)); onPick(f); });
+    li.appendChild(b); ul.appendChild(li);
+  });
+}
+const toItem = (f) => ({
+  name: f.name, unit: f.unit === 'g' ? 'g' : 'serving', servingLabel: f.serving,
+  source: f.kind === 'meal' ? 'meal' : f.kind === 'custom' ? 'custom' : 'database',
+  info: f.unit === 'g' ? 'Values per 100 g' : (f.grams ? `${f.grams} g per serving` : KIND[f.kind] || ''),
+  base: { kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat },
+});
+let searchTimer;
+async function runSearch() {
+  renderResults(await fetchFoods($('foodQuery').value), $('foodResults'), (f) => showPicked(toItem(f), f.unit === 'g' ? 100 : 1));
+}
+$('foodQuery').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 200); });
+runSearch();
+
+/* ---- create meal ---- */
+const mealItems = [];
+let mealTimer;
+$('mealQuery').addEventListener('input', () => {
+  clearTimeout(mealTimer);
+  mealTimer = setTimeout(async () => {
+    const q = $('mealQuery').value.trim();
+    if (!q) { $('mealResults').innerHTML = ''; return; }
+    renderResults(await fetchFoods(q), $('mealResults'), (f) => {
+      mealItems.push({ item: toItem(f), qty: f.unit === 'g' ? 100 : 1 });
+      $('mealQuery').value = ''; $('mealResults').innerHTML = ''; renderMeal();
+    });
+  }, 200);
+});
+function itemValues(m) {
+  const q = Math.max(0, parseFloat(m.qty) || 0), k = m.item.unit === 'g' ? q / 100 : q, b = m.item.base;
+  return { name: m.item.name, qty: m.item.unit === 'g' ? `${q} g` : `${q} × ${m.item.servingLabel}`,
+           kcal: r1(b.kcal * k), protein: r1(b.protein * k), carbs: r1(b.carbs * k), fat: r1(b.fat * k) };
+}
+function renderMeal() {
+  const box = $('mealItems'); box.innerHTML = '';
+  mealItems.forEach((m, idx) => {
+    const v = itemValues(m);
+    const row = document.createElement('div'); row.className = 'food-row';
+    row.innerHTML = `<div><b></b><div class="meta"></div></div><div class="row" style="gap:.3rem;flex-wrap:nowrap">
+      <input type="number" min="0" step="any" style="width:90px;padding:.4rem .5rem"><span class="muted small">${m.item.unit === 'g' ? 'g' : '× serving'}</span>
+      <button type="button" class="icon-btn" title="Remove">✕</button></div>`;
+    row.querySelector('b').textContent = m.item.name;
+    row.querySelector('.meta').textContent = `${Math.round(v.kcal)} kcal · P ${v.protein}g · C ${v.carbs}g · F ${v.fat}g`;
+    const inp = row.querySelector('input'); inp.value = m.qty;
+    inp.addEventListener('input', () => { m.qty = inp.value; const nv = itemValues(m); row.querySelector('.meta').textContent = `${Math.round(nv.kcal)} kcal · P ${nv.protein}g · C ${nv.carbs}g · F ${nv.fat}g`; mealTotals(); });
+    row.querySelector('.icon-btn').addEventListener('click', () => { mealItems.splice(idx, 1); renderMeal(); });
+    box.appendChild(row);
+  });
+  if (!mealItems.length) box.innerHTML = '<p class="muted small" style="margin:0">No ingredients yet — search above to add.</p>';
+  mealTotals();
+}
+function mealTotals() {
+  const vals = mealItems.map(itemValues);
+  const t = (k) => vals.reduce((s, v) => s + v[k], 0);
+  $('mtK').textContent = Math.round(t('kcal')); $('mtP').textContent = r1(t('protein')) + 'g';
+  $('mtC').textContent = r1(t('carbs')) + 'g'; $('mtF').textContent = r1(t('fat')) + 'g';
+  $('mealItemsJson').value = JSON.stringify(vals);
+}
+document.querySelectorAll('#mealForm button[data-log]').forEach((b) => b.addEventListener('click', () => ($('mealLog').value = b.dataset.log)));
+$('mealForm').addEventListener('submit', (e) => {
+  if (!mealItems.length) { e.preventDefault(); alert('Add at least one ingredient.'); }
+});
+renderMeal();
+
+/* ---- barcode ---- */
+let scanner = null;
+const status = (t) => ($('scanStatus').textContent = t);
+async function lookup(code) {
+  code = String(code).replace(/\D/g, '');
+  if (code.length < 6) { status('Enter a valid barcode (6–14 digits).'); return; }
+  status('Looking up ' + code + '…');
+  try {
+    const res = await fetch(URLS.barcode.replace('CODE', code));
+    const d = await res.json();
+    if (!d.found) { status(d.error || 'Product not found.'); return; }
+    status(`Found: ${d.name}${d.brand ? ' (' + d.brand + ')' : ''}. Adjust the amount and add it.`);
+    showPicked({ name: d.brand ? `${d.name} – ${d.brand}` : d.name, unit: 'g', source: 'barcode', barcode: code,
+                 info: 'Barcode ' + code, base: d.per100 }, d.serving_g || 100);
+  } catch (e) { status('Lookup failed: ' + e.message); }
+}
+$('lookupBtn').addEventListener('click', () => lookup($('barcodeInput').value));
+$('barcodeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); lookup(e.target.value); } });
+
+async function stopScan() {
+  if (scanner) { try { await scanner.stop(); scanner.clear(); } catch (e) { /* already stopped */ } scanner = null; }
+  $('reader').hidden = true; $('scanBtn').hidden = false; $('stopScanBtn').hidden = true;
+}
+$('stopScanBtn').addEventListener('click', stopScan);
+$('scanBtn').addEventListener('click', async () => {
+  if (typeof Html5Qrcode === 'undefined') { status('Scanner library failed to load (needs internet). Type the barcode instead.'); return; }
+  hidePicked();
+  $('reader').hidden = false; $('scanBtn').hidden = true; $('stopScanBtn').hidden = false;
+  const F = Html5QrcodeSupportedFormats;
+  scanner = new Html5Qrcode('reader', { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128], verbose: false });
+  status('Point the camera at the barcode…');
+  try {
+    await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 280, height: 140 } }, async (text) => {
+      await stopScan(); $('barcodeInput').value = text; lookup(text);
+    }, () => {});
+  } catch (e) {
+    status('Could not start the camera: ' + (e.message || e) + '. Type the barcode instead.');
+    stopScan();
+  }
+});
+
+/* ---- 7-day chart ---- */
+const c = {{ chart|tojson }};
+Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+Chart.defaults.color = '#7c9290';
+new Chart(document.getElementById('kcalChart'), {
+  data: {
+    labels: c.labels,
+    datasets: [
+      { type: 'bar', label: 'kcal', data: c.values, backgroundColor: c.values.map((v) => v > c.target * 1.05 ? '#e9b77f' : '#9ddcd0'), borderRadius: 8, maxBarThickness: 30 },
+      { type: 'line', label: 'Target', data: c.values.map(() => c.target), borderColor: '#e7c45c', borderDash: [6, 6], pointRadius: 0 },
+    ],
+  },
+  options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
+             scales: { y: { beginAtZero: true, grid: { color: '#edf2ef' } }, x: { grid: { display: false } } } },
+});
+</script>
+{% endblock %}

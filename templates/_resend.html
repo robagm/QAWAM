@@ -1,0 +1,16 @@
+<form method="post" action="{{ resend_url }}" style="margin-top:1rem;text-align:center">
+  <span class="muted small">Didn't get it? Check spam, or </span>
+  <button class="btn btn-ghost" id="resendBtn" style="padding:.45rem .8rem;font-size:.9rem" {{ 'disabled' if wait }}>Send a new code</button>
+  <div class="muted small" id="resendWait" {{ 'hidden' if not wait }}>You can request a new code in <b id="resendSecs">{{ wait }}</b> s</div>
+</form>
+<script>
+(function () {
+  let left = {{ wait|int }};
+  const btn = document.getElementById('resendBtn'), box = document.getElementById('resendWait'), secs = document.getElementById('resendSecs');
+  if (left <= 0) return;
+  const t = setInterval(() => {
+    left -= 1; secs.textContent = left;
+    if (left <= 0) { clearInterval(t); btn.disabled = false; box.hidden = true; }
+  }, 1000);
+})();
+</script>

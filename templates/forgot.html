@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Forgot password{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="card auth-card">
+    <img class="auth-logo" src="{{ url_for('static', filename='img/logo.png') }}" alt="Qawam">
+    <h1>Forgot your password?</h1>
+    <p class="muted">Enter the email you registered with. We'll email you a 6-digit code, then you can set a new password here.</p>
+    <form method="post" class="form">
+      <label>Email <input type="email" name="email" value="{{ email or '' }}" required autofocus></label>
+      <button class="btn btn-primary btn-block btn-lg">Send code</button>
+    </form>
+    <p class="muted small" style="margin-top:1rem;text-align:center"><a href="{{ url_for('login') }}">← Back to log in</a></p>
+  </div>
+</div>
+{% endblock %}

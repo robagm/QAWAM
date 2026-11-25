@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Qawam{% endblock %} · Qawam AI Trainer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+  <meta name="theme-color" content="#f6f7f3">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=9">
+  {% block head %}{% endblock %}
+</head>
+<body class="{{ 'app-authenticated' if current_user else 'app-guest' }} {% block body_class %}{% endblock %}">
+  {% if current_user %}
+  <aside class="app-sidebar" id="appSidebar">
+    <a class="sidebar-brand" href="{{ url_for('dashboard') }}"><img src="{{ url_for('static', filename='img/logo-mark.png') }}" alt=""><span><strong>QAWAM</strong><small>YOUR FITNESS SPACE</small></span></a>
+    {% set ep = request.endpoint %}
+    <nav class="side-links" aria-label="Main navigation">
+      <div class="sidebar-caption">TRAINING</div>
+      <a href="{{ url_for('dashboard') }}" class="{{ 'active' if ep == 'dashboard' }}"><span class="side-icon">◫</span> Overview</a>
+      <a href="{{ url_for('workout') }}" class="{{ 'active' if ep in ('workout', 'workout_session') }}"><span class="side-icon">◈</span> AI Workout Coach</a>
+      <a href="{{ url_for('plan') }}" class="{{ 'active' if ep == 'plan' }}"><span class="side-icon">▦</span> My Workout Plan</a>
+      <a href="{{ url_for('history') }}" class="{{ 'active' if ep == 'history' }}"><span class="side-icon">◷</span> Activity History</a>
+      <div class="sidebar-caption">HEALTH</div>
+      <a href="{{ url_for('nutrition') }}" class="{{ 'active' if ep == 'nutrition' }}"><span class="side-icon">▤</span> Nutrition</a>
+      <a href="{{ url_for('water') }}" class="{{ 'active' if ep == 'water' }}"><span class="side-icon">◍</span> Water</a>
+      <a href="{{ url_for('progress') }}" class="{{ 'active' if ep == 'progress' }}"><span class="side-icon">⚖</span> Weight Progress</a>
+      <a href="{{ url_for('mirror') }}" class="{{ 'active' if ep == 'mirror' }}"><span class="side-icon">◧</span> Qawam Mirror</a>
+      <div class="sidebar-caption">ASSISTANT</div>
+      <a href="{{ url_for('chat') }}" class="{{ 'active' if ep == 'chat' }}"><span class="side-icon">✦</span> AI Coach Chat</a>
+      <a href="{{ url_for('profile') }}" class="{{ 'active' if ep == 'profile' }}"><span class="side-icon">◎</span> My Profile</a>
+    </nav>
+    <div class="sidebar-bottom"><div class="sidebar-tip"><span> YOUR JOURNEY</span><strong>Small steps. Stronger you.</strong><p>Keep showing up for yourself.</p></div><a class="logout-link" href="{{ url_for('logout') }}">↪ &nbsp; Log out</a></div>
+  </aside>
+  <header class="app-topbar"><button class="mobile-menu" type="button" aria-label="Toggle menu" aria-expanded="false" onclick="const s=document.getElementById('appSidebar');const open=s.classList.toggle('open');this.setAttribute('aria-expanded',String(open))">☰</button><span class="topbar-label">QAWAM <span>/ YOUR WELLNESS JOURNEY</span></span></header>
+  {% else %}
+  <nav class="nav"><div class="nav-inner"><a class="logo" href="{{ url_for('index') }}"><img src="{{ url_for('static', filename='img/logo-mark.png') }}" alt=""><span class="wordmark">QAWAM</span><small>قوام</small></a><div class="nav-links guest-links"><a href="{{ url_for('login') }}">Log in</a><a href="{{ url_for('register') }}" class="active">Get started →</a></div></div></nav>
+  {% endif %}
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+      <div class="flashes">
+        {% for cat, msg in messages %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+      </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  {% if current_user and request.endpoint not in ('chat', 'workout_session', 'profile') %}
+  <a class="chat-fab" href="{{ url_for('chat') }}" title="Ask the AI coach" aria-label="Ask the AI coach"><img class="bot-av" src="{{ url_for('static', filename='img/coach-bot.png') }}" alt=""><span>Ask coach</span></a>
+  {% endif %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>

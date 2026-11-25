@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Water{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Water tracking</h1>
+    <p class="muted" style="margin:0">Your daily goal is {{ "{:,}".format(goal) }} ml (≈ 35 ml per kg of body weight). Drink more on hot or training days.</p>
+  </div>
+</div>
+
+<div class="grid grid-3">
+  <div class="card" style="text-align:center">
+    <div class="card-head"><h2>Today</h2><span class="pill {{ 'good' if pct >= 100 }}">{{ pct }}%</span></div>
+    <div class="water-glass"><div class="fill" style="height:{{ pct }}%"></div><div class="lbl">{{ "{:,}".format(total) }} ml</div></div>
+    <p class="muted mt-1" style="margin-bottom:0">
+      {% if total >= goal %}🎉 Goal reached! Great job staying hydrated.{% else %}{{ "{:,}".format(goal - total) }} ml to go · about {{ ((goal - total) / 250)|round(0, 'ceil')|int }} glasses{% endif %}
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Add water</h2></div>
+    <form method="post" action="{{ url_for('water_add') }}">
+      <div class="quick-grid">
+        {% for ml in quick %}
+        <button name="amount_ml" value="{{ ml }}"><i>{{ '🥛' if ml <= 150 else '🥤' if ml < 400 else '🍶' }}</i>+{{ ml }} ml</button>
+        {% endfor %}
+      </div>
+    </form>
+    <form method="post" action="{{ url_for('water_add') }}" class="row mt-1" style="flex-wrap:nowrap">
+      <input type="number" name="amount_ml" min="10" max="3000" step="10" placeholder="Custom amount (ml)" required>
+      <button class="btn btn-primary">Add</button>
+    </form>
+    <div class="kpi-row mt-1">
+      <div class="kpi"><span>Goal streak</span><b>🔥 {{ streak }}</b></div>
+      <div class="kpi"><span>7-day average</span><b>{{ "{:,}".format(week_avg) }}</b></div>
+      <div class="kpi"><span>Daily goal</span><b>{{ "{:,}".format(goal) }}</b></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Today's log</h2></div>
+    {% if entries %}
+    <ul class="log-list">
+      {% for e in entries %}
+      <li><span>{{ e.created_at[11:16] }}</span><span class="row" style="gap:.3rem"><b>+{{ e.amount_ml }} ml</b>
+        <form class="inline-form" method="post" action="{{ url_for('water_delete', entry_id=e.id) }}"><button class="icon-btn" title="Remove">✕</button></form></span></li>
+      {% endfor %}
+    </ul>
+    {% else %}<div class="empty">Nothing logged yet today.</div>{% endif %}
+  </div>
+</div>
+
+<div class="card mt-1">
+  <div class="card-head"><h2>Last 7 days</h2><span class="muted small">Dashed line = daily goal</span></div>
+  <div class="chart-box"><canvas id="waterChart"></canvas></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script>
+const c = {{ chart|tojson }};
+Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+Chart.defaults.color = '#7c9290';
+new Chart(document.getElementById('waterChart'), {
+  data: {
+    labels: c.labels,
+    datasets: [
+      { type: 'bar', label: 'Water (ml)', data: c.values, backgroundColor: c.values.map((v) => v >= c.goal ? '#5fb9de' : '#bfe3f0'), borderRadius: 8, maxBarThickness: 46 },
+      { type: 'line', label: 'Goal', data: c.values.map(() => c.goal), borderColor: '#e7c45c', borderDash: [6, 6], pointRadius: 0 },
+    ],
+  },
+  options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
+             scales: { y: { beginAtZero: true, grid: { color: '#edf2ef' } }, x: { grid: { display: false } } } },
+});
+</script>
+{% endblock %}

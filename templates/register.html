@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Create account{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="card auth-card">
+    <img class="auth-logo" src="{{ url_for('static', filename='img/logo.png') }}" alt="Qawam">
+    <h1>Create your account</h1>
+    <p class="muted">Next we'll ask a few questions to build your plan.</p>
+    <form method="post" class="form">
+      <label>Full name <input name="name" value="{{ name or '' }}" required autofocus></label>
+      <label>Email <input type="email" name="email" value="{{ email or '' }}" required></label>
+      <div class="form-row">
+        <label>Password <input type="password" name="password" minlength="6" required></label>
+        <label>Confirm <input type="password" name="confirm" minlength="6" required></label>
+      </div>
+      <button class="btn btn-primary btn-block btn-lg">Create account</button>
+    </form>
+    <p class="muted small" style="margin-top:1rem;text-align:center">Already registered? <a href="{{ url_for('login') }}">Log in</a></p>
+  </div>
+</div>
+{% endblock %}

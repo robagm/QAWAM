@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}AI coach chat{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="chat-title"><img class="bot-av lg" src="{{ url_for('static', filename='img/coach-bot.png') }}" alt="">AI coach chat</h1>
+    <p class="muted" style="margin:0">Ask about exercises, nutrition, water, your progress or how to use Qawam — in English or Arabic.</p>
+  </div>
+  <div class="row">
+    <span class="pill {{ 'good' if ai_enabled else 'warn' }}" title="{{ 'Full AI answers, personalized with your data' if ai_enabled else 'Set GEMINI_API_KEY in .env to enable full AI answers' }}">
+      {{ '✦ AI mode' if ai_enabled else 'Offline coach mode' }}</span>
+    <form method="post" action="{{ url_for('chat_clear') }}" onsubmit="return confirm('Clear the conversation?')"><button class="btn btn-ghost">Clear chat</button></form>
+  </div>
+</div>
+
+<div class="card chat-wrap">
+  <div class="chat-log" id="log">
+    <div class="msg assistant"><img class="bot-av" src="{{ url_for('static', filename='img/coach-bot.png') }}" alt=""><div class="msg-main">Hi {{ current_user.name.split(' ')[0] }}! I'm your Qawam coach. I can see your plan, targets, food, water and progress, so ask me anything. 💪<br>
+<span dir="rtl">أهلاً! اسألني بالعربي أو الإنجليزي.</span></div></div>
+    {% for m in messages %}
+    {% if m.role == 'assistant' %}
+    <div class="msg assistant" dir="auto"><img class="bot-av" src="{{ url_for('static', filename='img/coach-bot.png') }}" alt=""><div class="msg-main"><div class="md-body">{{ m.content }}</div>{% if m.source %}<span class="src">{{ 'AI coach' if m.source == 'gemini' else 'Offline coach' }}</span>{% endif %}</div></div>
+    {% else %}
+    <div class="msg {{ m.role }}" dir="auto"><div>{{ m.content }}</div></div>
+    {% endif %}
+    {% endfor %}
+  </div>
+  <div class="suggest" id="suggest">
+    {% for q in ["What's my workout today?", "How many calories do I have left?", "How do I do a proper squat?", "كم باقي لي ماء اليوم؟", "What are my most common form mistakes?"] %}
+    <button type="button">{{ q }}</button>
+    {% endfor %}
+  </div>
+  <form class="chat-input" id="chatForm">
+    <input id="msg" maxlength="1000" placeholder="Type your question…" autocomplete="off" dir="auto" required>
+    <button class="btn btn-primary" id="sendBtn">Send</button>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const log = document.getElementById('log'), input = document.getElementById('msg'), btn = document.getElementById('sendBtn');
+const scrollDown = () => (log.scrollTop = log.scrollHeight);
+const BOT_IMG = {{ url_for('static', filename='img/coach-bot.png')|tojson }};
+scrollDown();
+
+/* tiny, safe markdown renderer: escape HTML first, then **bold**, `code`, bullet and numbered lists */
+function md(text) {
+  const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const inline = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  let html = '', list = null;
+  const close = () => { if (list) { html += `</${list}>`; list = null; } };
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    let m;
+    if ((m = line.match(/^(?:[-*•])\s+(.*)$/))) { if (list !== 'ul') { close(); html += '<ul>'; list = 'ul'; } html += `<li>${inline(m[1])}</li>`; }
+    else if ((m = line.match(/^\d+[.)]\s+(.*)$/))) { if (list !== 'ol') { close(); html += '<ol>'; list = 'ol'; } html += `<li>${inline(m[1])}</li>`; }
+    else if (!line) { close(); }
+    else { close(); html += `<p>${inline(line.replace(/^#+\s*/, ''))}</p>`; }
+  }
+  close();
+  return html;
+}
+document.querySelectorAll('.md-body').forEach((el) => (el.innerHTML = md(el.textContent)));
+
+function bubble(role, text, src) {
+  const d = document.createElement('div');
+  d.className = `msg ${role}`; d.dir = 'auto';
+  let host = d;
+  if (role.startsWith('assistant')) {
+    const av = document.createElement('img'); av.className = 'bot-av'; av.src = BOT_IMG; av.alt = ''; d.appendChild(av);
+    host = document.createElement('div'); host.className = 'msg-main'; d.appendChild(host);
+  }
+  if (role === 'assistant') { const b = document.createElement('div'); b.className = 'md-body'; b.innerHTML = md(text); host.appendChild(b); }
+  else host.textContent = text;
+  if (src) { const s = document.createElement('span'); s.className = 'src'; s.textContent = src; host.appendChild(s); }
+  log.appendChild(d); scrollDown(); return d;
+}
+
+async function send(text) {
+  text = text.trim(); if (!text) return;
+  bubble('user', text); input.value = ''; btn.disabled = true;
+  const typing = bubble('assistant typing', 'Coach is typing…');
+  try {
+    const res = await fetch({{ url_for('chat_send')|tojson }}, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text }),
+    });
+    const data = await res.json();
+    typing.remove();
+    if (!res.ok) throw new Error(data.error || 'Request failed');
+    bubble('assistant', data.reply, (data.source === 'gemini' ? 'AI coach' : 'Offline coach') + (data.note ? ' · ' + data.note : ''));
+  } catch (e) {
+    typing.remove(); bubble('assistant', 'Sorry, something went wrong: ' + e.message);
+  } finally { btn.disabled = false; input.focus(); }
+}
+document.getElementById('chatForm').addEventListener('submit', (e) => { e.preventDefault(); send(input.value); });
+document.querySelectorAll('#suggest button').forEach((b) => b.addEventListener('click', () => send(b.textContent)));
+</script>
+{% endblock %}

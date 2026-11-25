@@ -1,0 +1,11 @@
+.env
+qawam.db
+__pycache__/
+venv/
+
+.env.*
+!.env.example
+*.db
+*.db-*
+.venv/
+*.pyc

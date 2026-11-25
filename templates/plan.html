@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}My plan{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Your weekly plan</h1>
+    <p class="muted" style="margin:0">{{ plan.goal }} · {{ plan.level }} · {{ plan.days_per_week }} strength days · {{ plan.rest_seconds }}s rest between sets · {{ plan.aerobic_minutes }} min cardio/week</p>
+  </div>
+  <a class="btn btn-ghost" href="{{ url_for('profile') }}">Update profile</a>
+</div>
+
+<div class="note-box" style="margin-bottom:1rem">📚 Built from published exercise guidelines: <b>ACSM</b> position stands (2009, 2011) and the <b>WHO 2020</b> physical activity guidelines.</div>
+
+<div class="grid grid-4">
+  {% for d in plan.week %}
+  <div class="card plan-day {{ d.type }} {{ 'today' if d.weekday == today_wd }}">
+    <div class="card-head" style="margin:0">
+      <h3 style="margin:0">{{ d.day }}</h3>
+      {% if d.weekday == today_wd %}<span class="pill brand">Today</span>{% endif %}
+    </div>
+    <span class="muted small">{{ d.focus }}</span>
+    {% for ex in d.exercises %}
+    <a class="ex-row" href="{{ url_for('workout_session', exercise=ex.key, sets=ex.sets, reps=ex.reps) }}" {% if tips.get(ex.key) %}title="{{ tips[ex.key] }}"{% endif %}>
+      <span style="color:var(--ink)">{{ ex.name }}{% if tips.get(ex.key) %} <span class="pill good" style="font-size:.68rem">↑ progress</span>{% endif %}</span>
+      <b style="color:var(--brand)">{{ ex.sets }} × {{ ex.reps }}</b>
+    </a>
+    {% endfor %}
+    {% if d.cardio %}
+    <div class="ex-row" style="background:#eef7fb"><span style="color:var(--ink)">🚶 {{ d.cardio.type }}</span><b style="color:#2a6a83">{{ d.cardio.minutes }} min</b></div>
+    {% elif not d.exercises %}
+    <div class="muted small">Full rest day — sleep well and recover.</div>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% if tips %}
+  <div class="card">
+    <h3>Ready to progress</h3>
+    <ul class="muted small" style="padding-left:1.1rem;margin:0">
+      {% for key, t in tips.items() %}<li style="margin-bottom:.4rem"><b>{{ exercises[key].name }}</b>: {{ t }}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

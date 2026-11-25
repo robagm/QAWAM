@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Workout{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Choose an exercise</h1>
+    <p class="muted" style="margin:0">The AI coach tracks your joints through the camera, counts reps and corrects your form live.</p>
+  </div>
+</div>
+
+{% set today_targets = {} %}
+{% if today and today.type == 'training' %}
+  {% for ex in today.exercises %}{% set _ = today_targets.update({ex.key: ex}) %}{% endfor %}
+{% endif %}
+{% set categories = [] %}
+{% for ex in exercises.values() %}{% if ex.category not in categories %}{% set _ = categories.append(ex.category) %}{% endif %}{% endfor %}
+
+<div class="seg ex-filter" role="tablist" aria-label="Filter exercises">
+  <button class="active" data-filter="all" type="button">All ({{ exercises|length }})</button>
+  {% if today_targets %}<button data-filter="today" type="button">Today's plan</button>{% endif %}
+  {% for c in categories %}<button data-filter="{{ c }}" type="button">{{ c }}</button>{% endfor %}
+</div>
+
+<div class="grid grid-2" id="exGrid">
+  {% for ex in exercises.values() %}
+  {% set t = today_targets.get(ex.key) %}
+  <div class="card ex-card" data-category="{{ ex.category }}" data-today="{{ 1 if t else 0 }}">
+    <div class="ex-illus">
+      <img src="{{ url_for('static', filename='img/' ~ ex.image) }}?v=6" alt="{{ ex.name }} exercise demonstration, start and finish positions" loading="lazy" decoding="async">
+      <button type="button" class="video-btn" data-video="{{ url_for('static', filename='video/' ~ ex.video) }}" data-title="{{ ex.name }}"
+        data-poster="{{ url_for('static', filename='img/' ~ ex.image) }}?v=6" aria-label="Watch how to do {{ ex.name }}">▶ Watch how</button>
+    </div>
+    <div class="card-head" style="margin:0">
+      <h2 style="margin:0">{{ ex.name }}</h2>
+      <div class="ex-tags">
+        {% if t %}<span class="pill brand">In today's plan</span>{% endif %}
+        <span class="pill">{{ ex.category }}</span>
+        <span class="pill {{ 'warn' if ex.view == 'front' else 'good' }}">{{ 'Front view' if ex.view == 'front' else 'Side view' }}</span>
+      </div>
+    </div>
+    <p class="muted small" style="margin:0"><b>Targets:</b> {{ ex.muscles }}<br><b>Camera:</b> {{ ex.camera }}</p>
+    <ul>{% for c in ex.cues %}<li>{{ c }}</li>{% endfor %}</ul>
+    <form action="{{ url_for('workout_session', exercise=ex.key) }}" method="get" class="form-row" style="gap:.6rem">
+      <label>Sets <input type="number" name="sets" min="1" max="10" value="{{ t.sets if t else 3 }}"></label>
+      <label>Reps per set <input type="number" name="reps" min="1" max="100" value="{{ t.reps if t else (30 if ex.key in ('jumping_jack', 'high_knees', 'mountain_climber') else 10) }}"></label>
+      <button class="btn btn-primary btn-block" style="grid-column:1/-1">Start {{ ex.name }} →</button>
+    </form>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include '_video_modal.html' %}
+<script>
+document.querySelectorAll('.ex-filter button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('.ex-filter button').forEach((x) => x.classList.toggle('active', x === b));
+  const f = b.dataset.filter;
+  document.querySelectorAll('#exGrid .ex-card').forEach((c) => {
+    c.hidden = !(f === 'all' || (f === 'today' ? c.dataset.today === '1' : c.dataset.category === f));
+  });
+}));
+
+// Hover preview: on computers (mouse), hovering an exercise image plays its instruction clip, muted and looping.
+// Clicking the image opens the full video. Phones/tablets have no hover, so they keep the "Watch how" button.
+if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  document.querySelectorAll('.ex-card .ex-illus').forEach((box) => {
+    const btn = box.querySelector('.video-btn');
+    let clip = null, timer = null;
+    box.classList.add('has-preview');
+    box.addEventListener('mouseenter', () => {
+      timer = setTimeout(() => {
+        if (!clip) {
+          clip = document.createElement('video');
+          Object.assign(clip, { muted: true, loop: true, playsInline: true, preload: 'auto', src: btn.dataset.video });
+          clip.className = 'ex-preview';
+          clip.setAttribute('aria-hidden', 'true');
+          clip.addEventListener('playing', () => box.classList.add('previewing'));
+          box.insertBefore(clip, btn);
+        }
+        clip.currentTime = 0;
+        clip.play().catch(() => {});
+      }, 120);
+    });
+    box.addEventListener('mouseleave', () => {
+      clearTimeout(timer);
+      box.classList.remove('previewing');
+      if (clip) clip.pause();
+    });
+    box.addEventListener('click', (e) => {
+      if (e.target.closest('.video-btn')) return;
+      if (clip) clip.pause();
+      window.openExerciseVideo(btn.dataset.video, btn.dataset.title, btn.dataset.poster);
+    });
+  });
+}
+</script>
+{% endblock %}

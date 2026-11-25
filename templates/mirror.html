@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Qawam Mirror{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Qawam Mirror</h1>
+    <p class="muted" style="margin:0">Your mirror: a body model built from your profile and real data. Drag the timeline to see where your current habits lead.</p>
+  </div>
+</div>
+
+<div class="grid grid-3">
+  <div class="card span-2">
+    <div class="twin-stage">
+      <div class="twin-fig"><div id="figNow"></div><div class="twin-floor"></div>
+        <h3>Today</h3><div class="w">{{ m.current.weight }} kg</div><div class="s">BMI {{ m.current.bmi }} · {{ m.current.body_fat }}% fat</div></div>
+      <div class="twin-fig proj"><div id="figProj"></div><div class="twin-floor"></div>
+        <h3 id="projTitle">In 0 weeks</h3><div class="w" id="projW"></div><div class="s" id="projS"></div></div>
+      <div class="twin-fig"><div id="figGoal"></div><div class="twin-floor"></div>
+        <h3>Goal</h3><div class="w">{{ m.goal.weight }} kg</div><div class="s">BMI {{ m.goal.bmi }} · {{ m.goal.body_fat }}% fat</div></div>
+    </div>
+    <div class="mt-2">
+      <div class="row between"><label for="weeks" style="display:inline">Timeline: <span id="weeksLbl">0 weeks</span></label><span class="muted small" id="dateLbl"></span></div>
+      <input type="range" id="weeks" min="0" max="{{ m.horizon }}" value="{{ [m.weeks_to_goal or 8, m.horizon]|min }}" style="width:100%">
+    </div>
+    <div class="note-box mt-1" id="paceNote"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Body composition</h2></div>
+    <table class="twin-table">
+      <thead><tr><th></th><th>Today</th><th id="thProj">Proj.</th><th>Goal</th></tr></thead>
+      <tbody>
+        <tr><td>Weight (kg)</td><td>{{ m.current.weight }}</td><td id="tW"></td><td>{{ m.goal.weight }}</td></tr>
+        <tr><td>BMI</td><td>{{ m.current.bmi }}</td><td id="tB"></td><td>{{ m.goal.bmi }}</td></tr>
+        <tr><td>Body fat %</td><td>{{ m.current.body_fat }}</td><td id="tF"></td><td>{{ m.goal.body_fat }}</td></tr>
+        <tr><td>Fat mass (kg)</td><td>{{ m.current.fat_mass }}</td><td id="tFM"></td><td>{{ m.goal.fat_mass }}</td></tr>
+        <tr><td>Lean mass (kg)</td><td>{{ m.current.lean_mass }}</td><td id="tLM"></td><td>{{ m.goal.lean_mass }}</td></tr>
+      </tbody>
+    </table>
+    <h3 class="mt-2">What drives your mirror</h3>
+    <ul class="list">
+      <li><span>Pace</span><b>{{ '%+.2f'|format(m.rate) }} kg/week</b></li>
+      <li><span>Avg intake (7 days)</span><b>{{ "{:,}".format(m.avg_intake) ~ ' kcal' if m.avg_intake else 'not logged' }}</b></li>
+      <li><span>Energy burned / day</span><b>~{{ "{:,}".format(m.tdee) }} kcal</b></li>
+      <li><span>Training days / week</span><b>{{ m.workouts_per_week }}</b></li>
+      <li><span>Avg form score</span><b>{{ m.avg_form }}%</b></li>
+    </ul>
+    <p class="muted small" style="margin:.7rem 0 0">Pace is based on {{ m.source }}.</p>
+  </div>
+</div>
+
+<div class="card mt-1">
+  <h2>How Qawam Mirror Works</h2>
+  <p class="muted small" style="margin:0">Qawam Mirror uses your body measurements, calorie intake, and activity data to estimate your fitness progress and visualize potential changes in your body over time.</p>
+  <p class="muted small" style="margin:.5rem 0 0"><b>Note:</b> Visualizations and predictions are estimates and may differ from actual results.</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const T = {{ m|tojson }};
+
+/* ---------------- formulas (same as fitness.py) ---------------- */
+const bmiOf = (w) => w / Math.pow(T.user.height_cm / 100, 2);
+const bfOf = (w) => Math.max(3, Math.min(60, 1.2 * bmiOf(w) + 0.23 * T.user.age - 10.8 * (T.user.gender === 'male' ? 1 : 0) - 5.4));
+const r1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
+
+/* ---------------- parametric body ---------------- */
+// Catmull-Rom spline through points -> smooth cubic bezier path
+function smooth(pts, closed = true) {
+  const n = pts.length; let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  return d + (closed ? 'Z' : '');
+}
+
+function dims(bf) {
+  const male = T.user.gender === 'male';
+  const f = Math.max(-0.35, Math.min(1.4, (bf - (male ? 14 : 22)) / 22)); // 0 = lean-average, 1 = high body fat
+  const base = male
+    ? { neck: 10, sh: 46, chest: 37, waist: 29, hip: 32, thigh: 17, knee: 10, calf: 11, ankle: 6, ua: 9.5, fa: 7.5 }
+    : { neck: 9, sh: 39, chest: 34, waist: 25, hip: 37, thigh: 18, knee: 10, calf: 11, ankle: 6, ua: 8.5, fa: 6.5 };
+  const gain = male
+    ? { neck: 3, sh: 4, chest: 9, waist: 19, hip: 10, thigh: 8, knee: 3, calf: 3, ua: 6, fa: 2 }
+    : { neck: 2.5, sh: 4, chest: 9, waist: 13, hip: 13, thigh: 9, knee: 3, calf: 3, ua: 6, fa: 2 };
+  const d = {};
+  for (const k of Object.keys(base)) d[k] = base[k] + (gain[k] || 0) * f;
+  return d;
+}
+
+function bodySVG(bf, style, ghostBf = null) {
+  const H = 400, top = 18, cx = 100, Y = (fr) => top + fr * H;
+  const parts = (d) => {
+    const torso = [];
+    const R = [[d.neck, .135], [d.neck + 2, .165], [d.sh, .195], [d.chest + 1, .26], [d.chest, .31], [(d.chest + d.waist) / 2, .365],
+               [d.waist, .42], [d.hip, .5], [d.hip - 2, .535]];
+    R.forEach(([x, y]) => torso.push([cx + x, Y(y)]));
+    torso.push([cx + 4, Y(.548)], [cx - 4, Y(.548)]);
+    [...R].reverse().forEach(([x, y]) => torso.push([cx - x, Y(y)]));
+    const out = { torso: smooth(torso), legs: '', arms: '' };
+    const lc = d.hip * 0.5;
+    for (const s of [1, -1]) {
+      const leg = [[lc + d.thigh, .515], [lc + d.thigh * .85, .62], [lc + d.knee + 1, .74], [lc + d.calf, .82], [lc + d.ankle, .955],
+                   [lc + d.ankle + 2, .985], [lc - d.ankle - 4, .99], [lc - d.ankle, .955], [lc - d.calf * .8, .83],
+                   [lc - d.knee, .745], [Math.max(3, lc - d.thigh * .85), .62], [3, .545]]
+        .map(([x, y]) => [cx + s * x, Y(y)]);
+      out.legs += smooth(leg);
+      const shoulderX = d.sh - d.ua * .55;
+      const handX = Math.max(d.hip + d.fa + 5, d.waist + d.fa + 7, shoulderX + 2);
+      const elbowX = Math.max(d.chest + d.ua + 4, (shoulderX + handX) / 2 + 3);
+      const arm = [[shoulderX + d.ua * .6, .19], [elbowX + d.ua * .8, .36], [handX + d.fa * .75, .5], [handX + 5, .545], [handX - 4, .55],
+                   [handX - d.fa * .75, .5], [elbowX - d.ua * .8, .36], [shoulderX - d.ua * .5, .25]]
+        .map(([x, y]) => [cx + s * x, Y(y)]);
+      out.arms += smooth(arm);
+    }
+    return out;
+  };
+  const d = dims(bf), P = parts(d);
+  let ghost = '';
+  if (ghostBf !== null) {
+    const G = parts(dims(ghostBf));
+    ghost = [G.arms, G.legs, G.torso].map((x) => `<path d="${x}" fill="none" stroke="#c9b26a" stroke-width="1.4" stroke-dasharray="4 4" opacity=".75"/>`).join('');
+  }
+  const layer = (x) => `<path d="${x}" fill="url(#g${style.id})" stroke="${style.stroke}" stroke-width="2" stroke-linejoin="round"/>`;
+  return `<svg viewBox="0 0 200 440" role="img" aria-label="Body model">
+    <defs><linearGradient id="g${style.id}" x1="0" x2="1"><stop offset="0" stop-color="${style.fill2}"/><stop offset=".5" stop-color="${style.fill}"/><stop offset="1" stop-color="${style.fill2}"/></linearGradient></defs>
+    ${ghost}
+    ${layer(P.arms)}${layer(P.legs)}${layer(P.torso)}
+    <rect x="${100 - d.neck}" y="${Y(.11)}" width="${d.neck * 2}" height="${Y(.15) - Y(.11)}" fill="${style.fill}"/>
+    <ellipse cx="100" cy="${Y(.065)}" rx="${19 + Math.max(0, (bf - 25)) * .12}" ry="25" fill="url(#g${style.id})" stroke="${style.stroke}" stroke-width="2"/>
+  </svg>`;
+}
+
+const STYLE = {
+  now: { id: 'n', fill: '#fbefc4', fill2: '#f1dc93', stroke: '#c9a94a' },
+  proj: { id: 'p', fill: '#c4efe4', fill2: '#97dccd', stroke: '#4fb8a6' },
+  goal: { id: 'g', fill: '#e6f6f0', fill2: '#c8ebe0', stroke: '#83cdbf' },
+};
+document.getElementById('figNow').innerHTML = bodySVG(T.current.body_fat, STYLE.now);
+document.getElementById('figGoal').innerHTML = bodySVG(T.goal.body_fat, STYLE.goal);
+
+/* ---------------- projection ---------------- */
+function projWeight(w) {
+  let kg = T.current.weight + T.rate * w;
+  if (T.toward) kg = T.rate < 0 ? Math.max(kg, T.target) : Math.min(kg, T.target); // stop at goal
+  return Math.max(35, Math.min(250, kg));
+}
+function update() {
+  const w = +document.getElementById('weeks').value;
+  const kg = projWeight(w), bf = bfOf(kg), bmi = bmiOf(kg), fm = kg * bf / 100;
+  document.getElementById('figProj').innerHTML = bodySVG(bf, STYLE.proj, w > 0 ? T.current.body_fat : null);
+  document.getElementById('weeksLbl').textContent = `${w} week${w === 1 ? '' : 's'}`;
+  const dt = new Date(); dt.setDate(dt.getDate() + w * 7);
+  document.getElementById('dateLbl').textContent = dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  document.getElementById('projTitle').textContent = w === 0 ? 'Today' : `In ${w} week${w === 1 ? '' : 's'}`;
+  document.getElementById('thProj').textContent = `Wk ${w}`;
+  document.getElementById('projW').textContent = `${r1(kg)} kg`;
+  document.getElementById('projS').textContent = `BMI ${r1(bmi)} · ${r1(bf)}% fat`;
+  document.getElementById('tW').textContent = r1(kg);
+  document.getElementById('tB').textContent = r1(bmi);
+  document.getElementById('tF').textContent = r1(bf);
+  document.getElementById('tFM').textContent = r1(fm);
+  document.getElementById('tLM').textContent = r1(kg - fm);
+}
+document.getElementById('weeks').addEventListener('input', update);
+update();
+
+const note = document.getElementById('paceNote');
+const diff = T.target - T.current.weight;
+if (Math.abs(diff) < 0.3) note.textContent = "You're at your target weight — the goal now is to maintain it. Keep training and eating at your target calories.";
+else if (T.rate === 0) note.textContent = 'At your current pace your weight stays the same. Log meals and weight so the mirror can learn your real pace.';
+else if (!T.toward) note.innerHTML = `<b>Heads up:</b> at your current pace (${T.rate > 0 ? '+' : ''}${T.rate} kg/week) you're moving <b>away</b> from your goal. Check your calorie target on the Nutrition page.`;
+else {
+  const dt = new Date(); dt.setDate(dt.getDate() + T.weeks_to_goal * 7);
+  note.innerHTML = `At your current pace (<b>${T.rate > 0 ? '+' : ''}${T.rate} kg/week</b>) you'd reach <b>${T.target} kg</b> in about <b>${T.weeks_to_goal} weeks</b> (${dt.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}).`;
+}
+</script>
+{% endblock %}

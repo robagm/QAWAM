@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Reset your password{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="card auth-card">
+    <img class="auth-logo" src="{{ url_for('static', filename='img/logo.png') }}" alt="Qawam">
+    <h1>Set a new password</h1>
+    <p class="muted">Enter the 6-digit code sent to <b>{{ email }}</b> (valid {{ minutes }} minutes), then choose a new password.</p>
+    <form method="post" class="form">
+      <label>Code from the email
+        <input name="code" class="otp-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9٠-٩]{6}" placeholder="••••••" required autofocus>
+      </label>
+      <label>New password <input type="password" name="password" minlength="6" required autocomplete="new-password"></label>
+      <label>Confirm new password <input type="password" name="confirm" minlength="6" required autocomplete="new-password"></label>
+      <button class="btn btn-primary btn-block btn-lg">Change password</button>
+    </form>
+    {% with resend_url=url_for('reset_resend') %}{% include '_resend.html' %}{% endwith %}
+    <p class="muted small" style="margin-top:.6rem;text-align:center"><a href="{{ url_for('forgot_password') }}">Use a different email</a> · <a href="{{ url_for('login') }}">Back to log in</a></p>
+  </div>
+</div>
+{% endblock %}

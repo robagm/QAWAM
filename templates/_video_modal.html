@@ -1,0 +1,31 @@
+{# Instruction-video modal. Open with: openExerciseVideo(src, title, poster) #}
+<div class="overlay video-overlay" id="videoModal" hidden role="dialog" aria-modal="true" aria-labelledby="videoTitle">
+  <div class="overlay-card video-card">
+    <div class="card-head" style="margin-bottom:.6rem">
+      <h2 id="videoTitle" style="margin:0">How to do it</h2>
+      <button type="button" class="icon-btn video-close" id="videoClose" aria-label="Close video">✕</button>
+    </div>
+    <video id="videoPlayer" controls playsinline preload="none"></video>
+    <p class="muted small" style="margin:.6rem 0 0">Watch the movement, then press Start. Follow the camera view shown on the exercise.</p>
+  </div>
+</div>
+<script>
+(function () {
+  const modal = document.getElementById('videoModal'), player = document.getElementById('videoPlayer');
+  function close() { player.pause(); modal.hidden = true; }
+  window.openExerciseVideo = function (src, title, poster) {
+    document.getElementById('videoTitle').textContent = 'How to do it: ' + title;
+    if (player.getAttribute('src') !== src) { player.src = src; if (poster) player.poster = poster; }
+    modal.hidden = false;
+    player.currentTime = 0;
+    player.play().catch(() => {});
+  };
+  document.getElementById('videoClose').addEventListener('click', close);
+  modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) close(); });
+  document.querySelectorAll('[data-video]').forEach((b) => b.addEventListener('click', (e) => {
+    e.preventDefault();
+    window.openExerciseVideo(b.dataset.video, b.dataset.title, b.dataset.poster);
+  }));
+})();
+</script>

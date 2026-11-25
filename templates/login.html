@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="card auth-card">
+    <img class="auth-logo" src="{{ url_for('static', filename='img/logo.png') }}" alt="Qawam">
+    <h1>Welcome back</h1>
+    <p class="muted">Log in to continue your training.</p>
+    <form method="post" class="form">
+      <label>Email <input type="email" name="email" value="{{ email or '' }}" required autofocus></label>
+      <label>Password <input type="password" name="password" required></label>
+      <div style="text-align:right;margin-top:-.5rem"><a class="small" href="{{ url_for('forgot_password') }}">Forgot password?</a></div>
+      <button class="btn btn-primary btn-block btn-lg">Log in</button>
+    </form>
+    <p class="muted small" style="margin-top:1rem;text-align:center">No account? <a href="{{ url_for('register') }}">Create one</a></p>
+  </div>
+</div>
+{% endblock %}

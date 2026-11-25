@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Your Personal AI Fitness Platform{% endblock %}
+{% block body_class %}landing-page{% endblock %}
+{% block head %}
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
+{% endblock %}
+{% block content %}
+<section class="lp-hero">
+  <img class="lp-logo" src="{{ url_for('static', filename='img/logo.png') }}" alt="Qawam">
+  <h1 class="lp-title">Your Personal <em>AI Fitness</em> Platform</h1>
+  <p class="lp-sub">Train with real-time posture analysis, follow personalized workout plans, and track your nutrition, hydration, and progress—all in one place.</p>
+  <div class="lp-cta">
+    <a class="lp-btn primary" href="{{ url_for('register') }}">Get Started <span aria-hidden="true">→</span></a>
+    <a class="lp-btn outline" href="{{ url_for('login') }}">Log in</a>
+  </div>
+
+  <div class="lp-stage">
+    <div class="lp-figure">
+      <div class="lp-ellipse"></div>
+      <img class="lp-people" src="{{ url_for('static', filename='img/hero-people.webp') }}" alt="Two people in green training outfits ready to work out" width="1080" height="870">
+    </div>
+
+    <div class="lp-card c-posture">
+      <svg class="lp-ico" viewBox="0 0 48 48" fill="none" stroke="#278e83" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 13V5h8M36 5h8v8M44 35v8h-8M12 43H4v-8"/>
+        <circle cx="24" cy="12" r="2.6" fill="#278e83"/><circle cx="16" cy="18" r="2.4" fill="#278e83"/><circle cx="33" cy="17" r="2.4" fill="#278e83"/>
+        <circle cx="21" cy="27" r="2.4" fill="#278e83"/><circle cx="16" cy="37" r="2.4" fill="#278e83"/><circle cx="31" cy="36" r="2.4" fill="#278e83"/>
+        <path d="M16 18l8-6 9 5M24 12l-3 15-5 10M21 27l10 9"/>
+      </svg>
+      <b>Posture<br>Analysis</b>
+    </div>
+
+    <div class="lp-card c-nutrition">
+      <svg class="lp-ico" viewBox="0 0 48 48" fill="none" stroke="#e5ac17" stroke-width="2.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M10 5v12a5 5 0 0 0 10 0V5M15 5v38"/><path d="M33 43V5c-5 3-7 9-7 16 0 4 3 5 7 5"/>
+      </svg>
+      <b>Nutrition<br>Tracking</b>
+      <svg class="lp-ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="16" fill="none" stroke="#d6efe8" stroke-width="7"/><circle cx="22" cy="22" r="16" fill="none" stroke="#7fd0bf" stroke-width="7" stroke-dasharray="74 101" stroke-linecap="round" transform="rotate(-90 22 22)"/></svg>
+    </div>
+
+    <div class="lp-card c-plan">
+      <svg class="lp-ico" viewBox="0 0 48 48" fill="none" stroke="#2f6fe0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="5" y="9" width="38" height="34" rx="5"/><path d="M5 18h38M15 4v9M33 4v9M17 30l5 5 10-10"/>
+      </svg>
+      <b>Personalized<br>Workout Plan</b>
+      <span class="lp-lines" aria-hidden="true"><i></i><i></i><i></i></span>
+    </div>
+
+    <div class="lp-card c-progress">
+      <svg class="lp-ico" viewBox="0 0 48 48" fill="none" stroke="#278e83" stroke-width="2.8" stroke-linejoin="round" aria-hidden="true">
+        <rect x="5" y="30" width="8" height="12" rx="3"/><rect x="20" y="20" width="8" height="22" rx="3"/><rect x="35" y="7" width="8" height="35" rx="3"/>
+      </svg>
+      <b>Progress<br>Tracking</b>
+      <span class="lp-bars" aria-hidden="true"><i style="height:22%"></i><i style="height:40%"></i><i style="height:60%"></i><i style="height:80%"></i><i style="height:100%"></i></span>
+    </div>
+  </div>
+
+  <div class="lp-bar">
+    <div>
+      <svg viewBox="0 0 48 48" fill="none" stroke="#278e83" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="17" width="6" height="14" rx="2"/><rect x="10" y="13" width="7" height="22" rx="2"/><rect x="31" y="13" width="7" height="22" rx="2"/><rect x="38" y="17" width="6" height="14" rx="2"/><path d="M17 24h14"/></svg>
+      <span>Real-Time<br>Feedback</span>
+    </div>
+    <div>
+      <svg viewBox="0 0 48 48" fill="none" stroke="#278e83" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true"><path d="M24 5l18 9-18 9-18-9z"/><path d="M6 23l18 9 18-9M6 32l18 9 18-9"/></svg>
+      <span>All-in-One<br>Fitness Journey</span>
+    </div>
+    <div>
+      <svg viewBox="0 0 48 48" fill="none" stroke="#278e83" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 4l16 6v12c0 10-7 18-16 22C15 40 8 32 8 22V10z"/><path d="M17 24l5 5 9-10"/></svg>
+      <span>Private &amp; Secure</span>
+    </div>
+  </div>
+  <svg class="lp-wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 C 320 10 620 10 900 45 S 1300 95 1440 40 V120 H0z" fill="#d3e9e4"/></svg>
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* Fit the whole hero in one screen at 100% browser zoom (laptops have short screens).
+   Phones/tablets (< 900px wide) use the stacked layout and scroll normally. */
+(function () {
+  const hero = document.querySelector('.lp-hero');
+  function fit() {
+    hero.style.zoom = '';
+    if (window.innerWidth < 900) return;
+    const s = Math.min(1, window.innerHeight / hero.offsetHeight);
+    if (s < 1) hero.style.zoom = Math.max(s, 0.6).toFixed(3);
+  }
+  fit();
+  window.addEventListener('resize', fit);
+  window.addEventListener('load', fit);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}History{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Workout history</h1>
+    <p class="muted" style="margin:0">Every session the AI coach tracked, with form score and mistakes.</p>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('workout') }}">▶ New workout</a>
+</div>
+
+<div class="card">
+  {% if sessions %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Date</th><th>Exercise</th><th>Reps</th><th>Form</th><th>Sets</th><th>Duration</th><th>kcal</th><th>Main mistakes</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for s in sessions %}
+        <tr>
+          <td>{{ s.created_at[:16] }}</td>
+          <td><b>{{ s.exercise_name }}</b></td>
+          <td>{{ s.correct_reps }} / {{ s.total_reps }}</td>
+          <td><span class="pill {{ 'good' if s.form_score >= 80 else ('warn' if s.form_score >= 50 else 'bad') }}">{{ s.form_score|round|int }}%</span></td>
+          <td>{{ s.sets_done }}</td>
+          <td>{{ s.duration_sec // 60 }}:{{ '%02d'|format(s.duration_sec % 60) }}</td>
+          <td>{{ s.calories }}</td>
+          <td><div class="errs">{% for m, c in s.top_errors %}<span class="pill bad">{{ m }} ×{{ c }}</span>{% else %}<span class="pill good">None</span>{% endfor %}</div></td>
+          <td>
+            <form method="post" action="{{ url_for('delete_session', session_id=s.id) }}" onsubmit="return confirm('Delete this session?')">
+              <button class="btn btn-danger">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">No sessions yet. <a href="{{ url_for('workout') }}">Start your first workout →</a></div>
+  {% endif %}
+</div>
+{% endblock %}
