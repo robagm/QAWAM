@@ -342,7 +342,7 @@ QAWAM was collaboratively developed by a team of Computer Science students at Ju
 - [Roba Alghamdi](https://github.com/robagm)
 - [Nadeen Almohammedali](https://github.com/nade2n)
 - [Reema Alghamdi](https://github.com/Reema14gh)
-- [Full Name](https://github.com/username)
+- [Fajr Albuainain](https://github.com/FajrAE)
 
 ## Acknowledgments
 
