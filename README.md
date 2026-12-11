@@ -341,7 +341,7 @@ QAWAM was collaboratively developed by a team of Computer Science students at Ju
 
 - [Roba Alghamdi](https://github.com/robagm)
 - [Nadeen Almohammedali](https://github.com/nade2n)
-- [Full Name](https://github.com/username)
+- [Reema Alghamdi](https://github.com/Reema14gh)
 - [Full Name](https://github.com/username)
 
 ## Acknowledgments
