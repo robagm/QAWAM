@@ -241,8 +241,6 @@ Camera access requires localhost or a secure HTTPS connection.
 
 QAWAM is deployed on Render and uses Neon PostgreSQL as its cloud-hosted production database to support persistent user data storage.
 
-**Live Website:** [https://qawam-render.onrender.com/](https://qawam-render.onrender.com/)
-
 The repository includes a `render.yaml` configuration file for deployment.
 
 Production credentials, database connection details, and API keys are managed separately through environment variables and are not intended to be stored in the public source code.
@@ -336,6 +334,15 @@ QAWAM is designed with user privacy in mind.
 | Institution | Jubail University College |
 | Academic Year | 2026 |
 | Supervisor | Dr. Bassma AlDahlan |
+
+## Project Team
+
+QAWAM was collaboratively developed by a team of Computer Science students at Jubail University College.
+
+- [Roba Alghamdi](https://github.com/robagm)
+- [Full Name](https://github.com/username)
+- [Full Name](https://github.com/username)
+- [Full Name](https://github.com/username)
 
 ## Acknowledgments
 
