@@ -340,7 +340,7 @@ QAWAM is designed with user privacy in mind.
 QAWAM was collaboratively developed by a team of Computer Science students at Jubail University College.
 
 - [Roba Alghamdi](https://github.com/robagm)
-- [Full Name](https://github.com/username)
+- [Nadeen Almohammedali](https://github.com/nade2n)
 - [Full Name](https://github.com/username)
 - [Full Name](https://github.com/username)
 
